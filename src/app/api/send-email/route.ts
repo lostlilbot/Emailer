@@ -3,6 +3,15 @@ import { sendEmail, verifyConnection } from '@/lib/email';
 
 export async function POST(request: NextRequest) {
   try {
+    // First verify the Gmail connection
+    const isConnected = await verifyConnection();
+    if (!isConnected) {
+      return NextResponse.json(
+        { error: 'Gmail connection failed. Please verify your credentials and try again.' },
+        { status: 401 }
+      );
+    }
+    
     const body = await request.json();
     const { to, subject, html, text, attachments } = body;
 

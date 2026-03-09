@@ -15,14 +15,14 @@ export interface EmailData {
 }
 
 // Create Gmail transporter
-// Note: For production, use App Password if 2FA is enabled
+// Note: For Gmail, you can use your regular password (if no 2FA) or App Password (if 2FA is enabled)
 // Generate app password at: https://myaccount.google.com/apppasswords
 const createTransporter = () => {
   return nodemailer.createTransport({
     service: 'gmail',
     auth: {
       user: process.env.GMAIL_USER || 'lost.lil.bot@gmail.com',
-      pass: process.env.GMAIL_APP_PASSWORD || '', // App password, not regular password
+      pass: process.env.GMAIL_APP_PASSWORD || '', // Use App Password or regular Gmail password
     },
   });
 };

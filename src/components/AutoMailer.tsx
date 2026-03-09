@@ -34,6 +34,8 @@ export default function AutoMailer() {
   const [status, setStatus] = useState<SendStatus>('idle');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [sendLog, setSendLog] = useState<string[]>([]);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isConnected, setIsConnected] = useState<boolean | null>(null);
   
   // Timer reference
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -121,6 +123,27 @@ export default function AutoMailer() {
   // Remove attachment
   const removeAttachment = (index: number) => {
     setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+  
+  // Verify Gmail connection
+  const verifyGmail = async () => {
+    setIsVerifying(true);
+    setIsConnected(null);
+    try {
+      const response = await fetch('/api/send-email', { method: 'GET' });
+      const data = await response.json();
+      setIsConnected(data.connected);
+      if (data.connected) {
+        addLog('✓ Gmail connected successfully!');
+      } else {
+        addLog('✗ Gmail connection failed. Please check your credentials.');
+      }
+    } catch (error) {
+      setIsConnected(false);
+      addLog('✗ Failed to verify Gmail connection');
+    } finally {
+      setIsVerifying(false);
+    }
   };
   
   // Send single email
@@ -214,6 +237,12 @@ export default function AutoMailer() {
     }
     if (!subject.trim()) {
       addLog('Please enter a subject');
+      return;
+    }
+    
+    // Verify Gmail connection before starting
+    if (!isConnected) {
+      addLog('Please verify Gmail login first by clicking "Verify Gmail Login"');
       return;
     }
     
@@ -400,6 +429,29 @@ export default function AutoMailer() {
         
         {/* Right Column - Control & Status */}
         <div className="space-y-6">
+          {/* Gmail Connection */}
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <h2 className="text-xl font-semibold mb-4">Gmail Connection</h2>
+            <p className="text-sm text-gray-500 mb-4">Verify your Gmail login before sending emails:</p>
+            
+            <div className="flex items-center gap-4">
+              <button
+                onClick={verifyGmail}
+                disabled={isVerifying}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50"
+              >
+                {isVerifying ? '🔄 Verifying...' : '🔐 Verify Gmail Login'}
+              </button>
+              
+              {isConnected === true && (
+                <span className="text-green-600 font-medium">✓ Connected</span>
+              )}
+              {isConnected === false && (
+                <span className="text-red-600 font-medium">✗ Not Connected</span>
+              )}
+            </div>
+          </div>
+          
           {/* Controls */}
           <div className="bg-white p-6 rounded-lg shadow-md">
             <h2 className="text-xl font-semibold mb-4">4. Send Control</h2>
