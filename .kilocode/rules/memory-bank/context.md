@@ -1,87 +1,78 @@
-# Active Context: Next.js Starter Template
+# Active Context: Auto Mailer Application
 
 ## Current State
 
-**Template Status**: ✅ Ready for development
+**Project Status**: ✅ Auto Mailer App Complete
 
-The template is a clean Next.js 16 starter with TypeScript and Tailwind CSS 4. It's ready for AI-assisted expansion to build any type of application.
+The application is a personal email sending tool that sends emails one at a time with a 2-minute interval between each.
 
 ## Recently Completed
 
-- [x] Base Next.js 16 setup with App Router
-- [x] TypeScript configuration with strict mode
-- [x] Tailwind CSS 4 integration
-- [x] ESLint configuration
-- [x] Memory bank documentation
-- [x] Recipe system for common features
+- [x] Set up Next.js 16 with nodemailer for Gmail SMTP
+- [x] Created API route for sending emails at `/api/send-email`
+- [x] Built the AutoMailer UI component with:
+  - Text input for recipient list (one email per line)
+  - Email subject and body composition
+  - HTML or plain text formatting options
+  - PDF attachment upload functionality
+  - Start/Pause/Resume/Stop controls
+  - Progress tracking with visual indicators
+  - Real-time send log
+- [x] Implemented 2-minute interval between emails
+- [x] Configured Gmail SMTP with App Password support
+- [x] Added environment configuration files (.env.local, .env.example)
 
 ## Current Structure
 
 | File/Directory | Purpose | Status |
 |----------------|---------|--------|
+| `src/lib/email.ts` | Gmail SMTP configuration | ✅ Ready |
+| `src/app/api/send-email/route.ts` | Email sending API | ✅ Ready |
+| `src/components/AutoMailer.tsx` | Main UI component | ✅ Ready |
 | `src/app/page.tsx` | Home page | ✅ Ready |
-| `src/app/layout.tsx` | Root layout | ✅ Ready |
-| `src/app/globals.css` | Global styles | ✅ Ready |
-| `.kilocode/` | AI context & recipes | ✅ Ready |
+| `.env.local` | Gmail credentials | ⚠️ Needs your App Password |
+| `.env.example` | Environment template | ✅ Ready |
 
-## Current Focus
+## How to Use
 
-The template is ready. Next steps depend on user requirements:
+### 1. Configure Gmail
 
-1. What type of application to build
-2. What features are needed
-3. Design/branding preferences
+For Gmail, you need an **App Password** (not your regular password):
+1. Go to https://myaccount.google.com/security
+2. Enable 2-Step Verification
+3. Go to App Passwords
+4. Create a new app password for "Mail"
+5. Copy the 16-character password
+6. Edit `.env.local` and replace `your_app_password_here` with your App Password
 
-## Quick Start Guide
+### 2. Run the App
 
-### To add a new page:
-
-Create a file at `src/app/[route]/page.tsx`:
-```tsx
-export default function NewPage() {
-  return <div>New page content</div>;
-}
+```bash
+bun dev
 ```
 
-### To add components:
+### 3. Using the Auto Mailer
 
-Create `src/components/` directory and add components:
-```tsx
-// src/components/ui/Button.tsx
-export function Button({ children }: { children: React.ReactNode }) {
-  return <button className="px-4 py-2 bg-blue-600 text-white rounded">{children}</button>;
-}
-```
+1. **Recipient List**: Enter email addresses (one per line) in the text area
+2. **Parse**: Click "Parse Recipients" to validate emails
+3. **Compose**: Fill in subject and body (use HTML formatting if desired)
+4. **Attachments**: Add PDF files if needed
+5. **Send**: Click "Start Sending" - emails will be sent one every 2 minutes
 
-### To add a database:
+### Controls
 
-Follow `.kilocode/recipes/add-database.md`
+- **Start Sending**: Begins the campaign
+- **Pause**: Temporarily stops (can resume)
+- **Stop**: Cancels the campaign
+- **New Campaign**: Resets everything for a new batch
 
-### To add API routes:
+## Important Notes
 
-Create `src/app/api/[route]/route.ts`:
-```tsx
-import { NextResponse } from "next/server";
-
-export async function GET() {
-  return NextResponse.json({ message: "Hello" });
-}
-```
-
-## Available Recipes
-
-| Recipe | File | Use Case |
-|--------|------|----------|
-| Add Database | `.kilocode/recipes/add-database.md` | Data persistence with Drizzle + SQLite |
+- Emails are sent sequentially with a 2-minute delay between each
+- The app must stay open/running during the sending process
+- All attachments are sent with every email
+- Progress and logs are visible in real-time
 
 ## Pending Improvements
 
-- [ ] Add more recipes (auth, email, etc.)
-- [ ] Add example components
-- [ ] Add testing setup recipe
-
-## Session History
-
-| Date | Changes |
-|------|---------|
-| Initial | Template created with base setup |
+- [ ] None currently - core functionality complete
