@@ -93,3 +93,5 @@ object Finder{
  return Triple(out.values.toList(),count,errs)}
  fun extract(u:String,q:String):List<Lead>{val url=URL(u);require(url.protocol=="https"&&url.userInfo==null){"Public HTTPS URL required"};val html=req(u);val text=Jsoup.parse(html).text()+" "+Regex("(?i)mailto:([^ \"'>]+)").findAll(html).joinToString(" "){it.groupValues[1].replace("%40","@")};val out=linkedMapOf<String,Lead>();add(text,u,"manual-url",q,out);return out.values.toList()}
 }
+
+// Rebuild trigger: corrected CSV escaping.
