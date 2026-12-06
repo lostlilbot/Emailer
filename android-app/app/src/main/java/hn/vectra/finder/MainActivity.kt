@@ -124,7 +124,7 @@ object Finder{
   engines.forEach{e->
    val k=keys[e].orEmpty();if(k.isBlank())return@forEach
    try{
-    val pairs:List<Pair<String,String>>=when(e){
+    val pairs: List<Pair<String,String>> = when(e){
      "Brave"->{val j=JSONObject(req("https://api.search.brave.com/res/v1/web/search?q="+URLEncoder.encode(query,"UTF-8")+"&count=8",h=mapOf("X-Subscription-Token" to k)));val a=j.optJSONObject("web")?.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("description")}}
      "Tavily"->{val j=JSONObject(req("https://api.tavily.com/search","POST",body=JSONObject().put("api_key",k).put("query",query).put("max_results",8).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("content")}}
      "Exa"->{val j=JSONObject(req("https://api.exa.ai/search","POST",mapOf("x-api-key" to k),JSONObject().put("query",query).put("numResults",8).put("contents",JSONObject().put("text",JSONObject().put("maxCharacters",3000))).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("text")}}
