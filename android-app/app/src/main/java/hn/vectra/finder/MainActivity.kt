@@ -82,15 +82,60 @@ object Finder{
  private val rx=Regex("[A-Z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+",RegexOption.IGNORE_CASE)
  private fun req(u:String,method:String="GET",h:Map<String,String> = emptyMap(),body:String?=null):String{val c=URL(u).openConnection() as HttpURLConnection;c.requestMethod=method;c.connectTimeout=12000;c.readTimeout=16000;c.setRequestProperty("User-Agent","VectraFinder/1.0");h.forEach{(k,v)->c.setRequestProperty(k,v)};if(body!=null){c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val code=c.responseCode;val s=if(code in 200..299)c.inputStream else c.errorStream;val t=s?.bufferedReader()?.use{it.readText()}?:"";if(code !in 200..299)throw Exception("HTTP "+code);return t}
  private fun add(text:String,source:String,engine:String,q:String,out:MutableMap<String,Lead>){val host=runCatching{URL(source).host}.getOrNull()?:return;rx.findAll(text).forEach{m->val email=m.value.lowercase();if(!email.endsWith("@example.com")&&!email.endsWith("@wixpress.com"))out.putIfAbsent(email,Lead(email,source,engine,q,SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(Date())))}}
- fun search(q:String,country:String,sector:String,keys:Map<String,String>):Triple<List<Lead>,Int,List<String>>{val query=listOf(q,country,sector,"business email contact").filter{it.isNotBlank()}.joinToString(" ");val out=linkedMapOf<String,Lead>();val errs=mutableListOf<String>();var count=0
- engines.forEach{e->val k=keys[e].orEmpty();if(k.isBlank()){errs.add(e+": key not set");return@forEach};try{val pairs:List<Pair<String,String>> = when(e){
- "Brave"->{val j=JSONObject(req("https://api.search.brave.com/res/v1/web/search?q="+URLEncoder.encode(query,"UTF-8")+"&count=8",h=mapOf("X-Subscription-Token" to k)));val a=j.optJSONObject("web")?.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("description")}}
- "Tavily"->{val j=JSONObject(req("https://api.tavily.com/search","POST",body=JSONObject().put("api_key",k).put("query",query).put("max_results",8).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("content")}}
- "Exa"->{val j=JSONObject(req("https://api.exa.ai/search","POST",mapOf("x-api-key" to k),JSONObject().put("query",query).put("numResults",8).put("contents",JSONObject().put("text",JSONObject().put("maxCharacters",3000))).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("text")}}
- "Serper"->{val j=JSONObject(req("https://google.serper.dev/search","POST",mapOf("X-API-KEY" to k),JSONObject().put("q",query).put("num",8).toString()));val a=j.optJSONArray("organic")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("link") to x.optString("snippet")}}
- else->{val j=JSONObject(req("https://api.firecrawl.dev/v2/search","POST",mapOf("Authorization" to "Bearer "+k),JSONObject().put("query",query).put("limit",8).toString()));val a=j.optJSONArray("data")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("description")}}
- };pairs.forEach{(u,s)->count++;add(s,u,e,q,out)};pairs.take(5).forEach{(u,_)->runCatching{add(Jsoup.connect(u).userAgent("VectraFinder/1.0").timeout(9000).get().text(),u,e,q,out)}}}catch(ex:Exception){errs.add(e+": "+(ex.message?: "failed").take(70))}}
- return Triple(out.values.toList(),count,errs)}
+ private fun freeWebSearch(engine:String,query:String):List<Pair<String,String>> {
+  val encoded=URLEncoder.encode(query,"UTF-8")
+  val page=when(engine){
+   "DuckDuckGo"->req("https://html.duckduckgo.com/html/?q="+encoded)
+   "Mojeek"->req("https://www.mojeek.com/search?q="+encoded)
+   "Bing"->req("https://www.bing.com/search?q="+encoded)
+   else->req("https://search.brave.com/search?q="+encoded)
+  }
+  val doc=Jsoup.parse(page)
+  val links=when(engine){
+   "DuckDuckGo"->doc.select("a.result__a")
+   "Mojeek"->doc.select("a.ob")
+   "Bing"->doc.select("li.b_algo h2 a")
+   else->doc.select("a[href]")
+  }
+  val out=linkedMapOf<String,String>()
+  links.forEach{a->
+   var u=a.absUrl("href").ifBlank{a.attr("href")}
+   if(engine=="DuckDuckGo"&&u.contains("uddg="))u=runCatching{URLDecoder.decode(u.substringAfter("uddg=").substringBefore("&"),"UTF-8")}.getOrDefault(u)
+   val host=runCatching{URL(u).host.lowercase()}.getOrNull().orEmpty()
+   val excluded=host.isBlank()||host.contains("duckduckgo.com")||host.contains("mojeek.com")||host.contains("bing.com")||host.contains("brave.com")||host.contains("microsoft.com")
+   if(!excluded&&u.startsWith("http"))out.putIfAbsent(u,a.parent()?.text()?.take(900).orEmpty().ifBlank{a.text()})
+  }
+  return out.entries.take(8).map{it.key to it.value}
+ }
+ fun search(q:String,country:String,sector:String,keys:Map<String,String>):Triple<List<Lead>,Int,List<String>>{
+  val query=listOf(q,country,sector,"business email contact").filter{it.isNotBlank()}.joinToString(" ")
+  val out=linkedMapOf<String,Lead>();val errs=mutableListOf<String>();var count=0
+  // No-key public search engines run first; no subscription or API token required.
+  listOf("DuckDuckGo","Mojeek","Bing","Brave Search").forEach{engine->
+   try{
+    val pairs=freeWebSearch(engine,query);count+=pairs.size
+    pairs.forEach{(u,s)->add(s,u,engine,q,out)}
+    pairs.take(6).forEach{(u,_)->runCatching{add(Jsoup.connect(u).userAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36").timeout(10000).get().text(),u,engine,q,out)}}
+    if(pairs.isEmpty())errs.add(engine+": no results returned")
+   }catch(ex:Exception){errs.add(engine+": "+(ex.message?:"unavailable").take(65))}
+  }
+  // Optional API providers are supplementary, never required for a search.
+  engines.forEach{e->
+   val k=keys[e].orEmpty();if(k.isBlank())return@forEach
+   try{
+    val pairs:List<Pair<String,String>>=when(e){
+     "Brave"->{val j=JSONObject(req("https://api.search.brave.com/res/v1/web/search?q="+URLEncoder.encode(query,"UTF-8")+"&count=8",h=mapOf("X-Subscription-Token" to k)));val a=j.optJSONObject("web")?.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("description")}}
+     "Tavily"->{val j=JSONObject(req("https://api.tavily.com/search","POST",body=JSONObject().put("api_key",k).put("query",query).put("max_results",8).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("content")}}
+     "Exa"->{val j=JSONObject(req("https://api.exa.ai/search","POST",mapOf("x-api-key" to k),JSONObject().put("query",query).put("numResults",8).put("contents",JSONObject().put("text",JSONObject().put("maxCharacters",3000))).toString()));val a=j.optJSONArray("results")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("text")}}
+     "Serper"->{val j=JSONObject(req("https://google.serper.dev/search","POST",mapOf("X-API-KEY" to k),JSONObject().put("q",query).put("num",8).toString()));val a=j.optJSONArray("organic")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("link") to x.optString("snippet")}}
+     else->{val j=JSONObject(req("https://api.firecrawl.dev/v2/search","POST",mapOf("Authorization" to "Bearer "+k),JSONObject().put("query",query).put("limit",8).toString()));val a=j.optJSONArray("data")?:JSONArray();(0 until a.length()).map{val x=a.getJSONObject(it);x.optString("url") to x.optString("description")}}
+    }
+    pairs.forEach{(u,s)->count++;add(s,u,e,q,out)}
+    pairs.take(5).forEach{(u,_)->runCatching{add(Jsoup.connect(u).userAgent("VectraFinder/1.0").timeout(9000).get().text(),u,e,q,out)}}
+   }catch(ex:Exception){errs.add(e+": "+(ex.message?:"failed").take(65))}
+  }
+  return Triple(out.values.toList(),count,errs)
+ }
  fun extract(u:String,q:String):List<Lead>{val url=URL(u);require(url.protocol=="https"&&url.userInfo==null){"Public HTTPS URL required"};val html=req(u);val text=Jsoup.parse(html).text()+" "+Regex("(?i)mailto:([^ \"'>]+)").findAll(html).joinToString(" "){it.groupValues[1].replace("%40","@")};val out=linkedMapOf<String,Lead>();add(text,u,"manual-url",q,out);return out.values.toList()}
 }
 
