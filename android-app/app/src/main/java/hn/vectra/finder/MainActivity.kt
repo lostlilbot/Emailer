@@ -30,6 +30,7 @@ import org.jsoup.Jsoup
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -55,13 +56,13 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  MaterialTheme(colorScheme=lightColorScheme(primary=teal,background=Color(0xFFF3F5F1),surface=Color.White)){
  Scaffold(containerColor=Color(0xFFF3F5F1),topBar={TopAppBar(title={Column{Text("VECTRA FINDER",fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("PUBLIC BUSINESS CONTACT DISCOVERY",fontSize=9.sp,color=Color.Gray)}})},bottomBar={NavigationBar{NavigationBarItem(tab==0,{tab=0},{Icon(Icons.Default.Search,null)},label={Text("Search")});NavigationBarItem(tab==1,{tab=1},{Icon(Icons.Default.Email,null)},label={Text("Leads "+leads.size)});NavigationBarItem(tab==2,{tab=2},{Icon(Icons.Default.Settings,null)},label={Text("Providers")})}}){p->
  Column(Modifier.padding(p).fillMaxSize().padding(16.dp)){
- Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFE5EEE8))){Column(Modifier.padding(16.dp)){Text("FREE · NO EXPORT PAYWALL",color=teal,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("Find the right people.\nKeep every source.",fontSize=29.sp,fontWeight=FontWeight.Bold,lineHeight=32.sp);Text("Multi-engine public business discovery. Local database. Free CSV export.",fontSize=12.sp)}}
+ Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFE5EEE8))){Column(Modifier.padding(16.dp)){Text("FREE · NO EXPORT PAYWALL",color=teal,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("Find the right people.\nKeep every source.",fontSize=29.sp,fontWeight=FontWeight.Bold,lineHeight=32.sp);Text("Free public web discovery. No API keys required. Local database and free CSV export.",fontSize=12.sp)}}
  Spacer(Modifier.height(12.dp))
  when(tab){
  0->{Text("01 / DISCOVERY",color=teal,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("Build a prospect search",fontSize=22.sp,fontWeight=FontWeight.Bold)
  OutlinedTextField(q,{q=it},label={Text("Keywords / company / product")},modifier=Modifier.fillMaxWidth(),singleLine=true)
  Row{OutlinedTextField(country,{country=it},label={Text("Country")},modifier=Modifier.weight(1f),singleLine=true);Spacer(Modifier.width(6.dp));OutlinedTextField(sector,{sector=it},label={Text("Industry")},modifier=Modifier.weight(1f),singleLine=true)}
- Button(onClick={if(q.isBlank())msg="Enter a keyword" else{busy=true;scope.launch{val res=withContext(Dispatchers.IO){Finder.search(q,country,sector,keys)};val n=db.add(res.first);leads=db.all();msg="Pages: "+res.second+" · New emails: "+n+" · "+res.third.joinToString(" | ");busy=false}}},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"Searching…" else "SEARCH CONNECTED ENGINES")}
+ Button(onClick={if(q.isBlank())msg="Enter a keyword" else{busy=true;scope.launch{val res=withContext(Dispatchers.IO){Finder.search(q,country,sector,keys)};val n=db.add(res.first);leads=db.all();msg="Pages: "+res.second+" · New emails: "+n+" · "+res.third.joinToString(" | ");busy=false}}},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"Searching…" else "SEARCH FREE + CONNECTED ENGINES")}
  if(msg.isNotBlank())Text(msg,fontSize=11.sp,color=teal)
  Text("BROWSER SEARCH FALLBACK",fontSize=10.sp,color=teal,fontWeight=FontWeight.Bold)
  Row {listOf("Google","DuckDuckGo","Mojeek","Brave").forEach{e->TextButton(onClick={val s=URLEncoder.encode("$q $sector $country email contact","UTF-8");val link=when(e){"Google"->"https://www.google.com/search?q=$s";"DuckDuckGo"->"https://html.duckduckgo.com/html/?q=$s";"Mojeek"->"https://www.mojeek.com/search?q=$s";else->"https://search.brave.com/search?q=$s"};ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(link)))}){Text(e,fontSize=10.sp)}}}
@@ -72,7 +73,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  1->{Row(horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){Text("Saved prospects · "+leads.size,fontSize=20.sp,fontWeight=FontWeight.Bold);Button(onClick={export.launch("vectra-leads.csv")},enabled=leads.isNotEmpty()){Icon(Icons.Default.Download,null);Text("CSV")}}
  LazyColumn{items(leads,key={it.email}){x->Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Row(Modifier.padding(10.dp)){Column(Modifier.weight(1f)){Text(x.email,fontWeight=FontWeight.Bold);Text(x.source,fontSize=10.sp,color=teal);Text(x.engine+" · "+x.keyword,fontSize=9.sp,color=Color.Gray)};IconButton(onClick={db.delete(x.email);leads=db.all()}){Icon(Icons.Default.Delete,null)}}}}}
  }
- else->{Text("Search provider API keys",fontSize=21.sp,fontWeight=FontWeight.Bold);Text("Keys are stored privately on this device. Provider free quotas vary.",fontSize=11.sp,color=Color.Gray);engines.forEach{e->var v by remember(e){mutableStateOf(keys[e]?: "")};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(10.dp)){Text(e,fontWeight=FontWeight.Bold);OutlinedTextField(v,{v=it;keys=keys+(e to it);prefs.edit().putString(e,it).apply()},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text("API key")})}}}}
+ else->{Text("Optional search provider API keys",fontSize=21.sp,fontWeight=FontWeight.Bold);Text("Free search runs without keys. Add provider keys only if you already have them; they are stored on this device.",fontSize=11.sp,color=Color.Gray);engines.forEach{e->var v by remember(e){mutableStateOf(keys[e]?: "")};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(10.dp)){Text(e,fontWeight=FontWeight.Bold);OutlinedTextField(v,{v=it;keys=keys+(e to it);prefs.edit().putString(e,it).apply()},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text("API key")})}}}}
  }
  }
  }}
